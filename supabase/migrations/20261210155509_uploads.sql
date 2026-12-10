@@ -35,7 +35,7 @@ create table public.uploaded_matches (
   away_team      bigint not null references public.teams (id),
   match_date     date   not null,
   -- Zain's competitions list; empty = "Other" (e.g. a friendly). Decision 40.
-  -- CHECK BEFORE APPLYING: type of public.competitions.id (assumed bigint, project was paused on 2026-12-10).
+  -- public.competitions.id is bigint (checked in Zain's project on 2026-12-10).
   competition_id bigint references public.competitions (id),
   home_goals     int    not null check (home_goals >= 0),                   -- typed by the coach (required)
   away_goals     int    not null check (away_goals >= 0),
