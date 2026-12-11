@@ -13,6 +13,10 @@ export type TacticalProject = {
   status: ProjectStatus;
   createdAt: number;
   fileName?: string;
+  homeGoals?: number;
+  awayGoals?: number;
+  // Demo only, until real results come from the pipeline:
+  momentum?: number[]; // 18 values, -1 (away pushing) .. 1 (home pushing)
 };
 
 const STORAGE_KEY = "nova.tacticalProjects";
@@ -25,6 +29,9 @@ const SEED_PROJECTS: TacticalProject[] = [
     awayTeam: "Arsenal",
     date: "2026-10-18",
     status: "ready",
+    homeGoals: 2,
+    awayGoals: 1,
+    momentum: [0.3, 0.6, 0.8, 0.2, -0.3, -0.5, 0.1, 0.4, -0.2, -0.7, -0.9, -0.4, 0.2, 0.7, 0.9, 0.3, -0.2, 0.1],
     createdAt: Date.now() - 1000 * 60 * 60 * 24 * 2,
   },
   {
@@ -33,6 +40,9 @@ const SEED_PROJECTS: TacticalProject[] = [
     awayTeam: "Liverpool",
     date: "2026-10-24",
     status: "processing",
+    homeGoals: 1,
+    awayGoals: 1,
+    momentum: [-0.2, -0.5, -0.3, 0.2, 0.1, -0.6, -0.8, -0.3, 0.1, 0.3, 0.2, -0.1, 0.4, 0.6, 0.8, 0.5, 0.2, -0.3],
     createdAt: Date.now() - 1000 * 15,
   },
 ];
@@ -68,6 +78,20 @@ export function getProjects(): TacticalProject[] {
 
   const now = Date.now();
   let changed = false;
+  // Demo projects saved before scores existed: fill their sample scores.
+  projects = projects.map((project) => {
+    const seed = SEED_PROJECTS.find((p) => p.id === project.id);
+    if (seed && (project.homeGoals === undefined || project.momentum === undefined)) {
+      changed = true;
+      return {
+        ...project,
+        homeGoals: seed.homeGoals,
+        awayGoals: seed.awayGoals,
+        momentum: seed.momentum,
+      };
+    }
+    return project;
+  });
   const advanced = projects.map((project) => {
     if (project.status === "processing" && now - project.createdAt > PROCESSING_MS) {
       changed = true;
@@ -88,6 +112,8 @@ export function addProject(input: {
   homeTeam: string;
   awayTeam: string;
   fileName?: string;
+  homeGoals?: number;
+  awayGoals?: number;
 }): TacticalProject {
   const projects = readRaw();
   const project: TacticalProject = {
@@ -100,6 +126,8 @@ export function addProject(input: {
     status: "processing",
     createdAt: Date.now(),
     fileName: input.fileName,
+    homeGoals: input.homeGoals,
+    awayGoals: input.awayGoals,
   };
   writeRaw([project, ...projects]);
   return project;

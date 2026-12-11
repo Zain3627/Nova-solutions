@@ -1,10 +1,76 @@
-* ,
-*::before,
-*::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+@import "tailwindcss";
+
+/* ---------- Nova "Captain Maged" theme (repaint, Dec 2026) ----------
+   Colours from the agreed palette (Website.pdf decisions 15-18):
+   kit white, navy, sunset orange (main buttons), sky blue (Analysing),
+   pitch green (Ready). --edge is the thick dark outline used by the
+   Head Ball-style pieces (decisions 49-56). Names follow shadcn/ui so
+   its pieces pick these colours up later. */
+:root {
+  --background: #202d4d;
+  --foreground: #ffffff;
+  --card: #17223d;
+  --card-foreground: #ffffff;
+  --muted-foreground: #c9d3ea;
+  --primary: #e96135;
+  --primary-foreground: #ffffff;
+  --secondary: #ffffff;
+  --secondary-foreground: #202d4d;
+  --analysing: #2b86ce;
+  --ready: #3fae49;
+  --edge: #0e1629;
+  --ring: #2b86ce;
+  --radius: 1rem;
 }
+
+html[data-theme="light"] {
+  --background: #ffffff;
+  --foreground: #202d4d;
+  --card: #f2f4f8;
+  --card-foreground: #202d4d;
+  --muted-foreground: #44506e;
+  --secondary: #202d4d;
+  --secondary-foreground: #ffffff;
+}
+
+/* Movement for the "Ready!" stamp and the speed-line flash. */
+@keyframes nova-stamp {
+  0% { opacity: 0; scale: 2.2; }
+  70% { opacity: 1; scale: 0.92; }
+  100% { opacity: 1; scale: 1; }
+}
+@keyframes nova-streak {
+  0% { opacity: 0; translate: -40px 0; }
+  30% { opacity: 1; }
+  100% { opacity: 0; translate: 40px 0; }
+}
+
+@keyframes nova-shine {
+  0% { left: -100%; }
+  60%, 100% { left: 160%; }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-analysing: var(--analysing);
+  --color-ready: var(--ready);
+  --color-edge: var(--edge);
+  --color-ring: var(--ring);
+  --font-display: var(--font-saira), Impact, sans-serif;
+  --font-sans: var(--font-geist), system-ui, sans-serif;
+}
+
+/* Tailwind's own reset (preflight) already sets box-sizing and clears
+   margin/padding inside a layer; an unlayered copy here would beat every
+   Tailwind spacing class, so it was removed. */
 
 html {
   scroll-behavior: smooth;
@@ -60,6 +126,10 @@ body {
   border-radius: 3px;
 }
 
-a {
-  color: inherit;
+/* In Tailwind's base layer so colour classes on links (buttons made
+   from links) can win over it. */
+@layer base {
+  a {
+    color: inherit;
+  }
 }

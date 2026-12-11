@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
+import { Geist, Saira } from "next/font/google";
 import "./globals.css";
+
+// Headlines: Saira heavy italic. Body text: Geist (Website.pdf decision 19).
+const saira = Saira({ subsets: ["latin"], weight: "900", style: "italic", variable: "--font-saira" });
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
 
 export const metadata: Metadata = {
   title: "Nova Solution — Football Data Workspace",
@@ -12,7 +17,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning>
+    <html
+      lang="en"
+      data-theme="dark"
+      className={`${saira.variable} ${geist.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script
           dangerouslySetInnerHTML={{

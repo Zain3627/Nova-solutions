@@ -1,35 +1,35 @@
 import { redirect } from "next/navigation";
 import { verifySession } from "@/lib/dal";
-import { createClient } from "@/lib/supabase/server";
+import { getCoach } from "@/lib/coach";
 import { CoachSidebar } from "./sidebar";
-import styles from "./coach.module.css";
 
 export default async function CoachLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const user = await verifySession();
-  const supabase = await createClient();
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (profile?.role === "fan") redirect("/fan");
-  if (profile?.role !== "pro") redirect("/");
+  // Our coaches list decides who may enter (the old "profiles" table
+  // does not exist in the Supabase project).
+  const coach = await getCoach();
+  if (!coach) redirect("/");
 
   const metadata = user.user_metadata ?? {};
 
   return (
-    <div className={styles.shell}>
+    <div className="min-h-screen bg-background font-sans text-foreground lg:flex">
       <CoachSidebar
-        email={user.email ?? "Coach"}
-        clubName={String(metadata.club_name ?? "Your club")}
-        clubId={String(metadata.club_id ?? "")}
-        displayName={String(metadata.display_name ?? user.email?.split("@")[0] ?? "Coach")}
+        email={coach.email}
+        clubName={coach.club.name}
+        clubId={coach.club.iconId ?? ""}
+        displayName={coach.name}
         initialTheme={metadata.theme === "light" || metadata.theme === "dark" ? metadata.theme : undefined}
       />
-      <main className={styles.main}>{children}</main>
+      {/* Old colour names still used by not-yet-repainted coach pages. */}
+      <main
+        className="min-w-0 flex-1"
+        style={{ "--lime": "var(--primary)", "--ink": "var(--edge)", "--panel": "var(--card)", "--line": "rgba(255,255,255,.12)" } as React.CSSProperties}
+      >
+        {children}
+      </main>
     </div>
   );
 }

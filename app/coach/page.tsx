@@ -1,67 +1,122 @@
 import Link from "next/link";
-import { verifySession } from "@/lib/dal";
-import styles from "./coach.module.css";
+import { redirect } from "next/navigation";
+import { buttonClass } from "@/components/ui/button";
+import { StarBadge } from "@/components/ui/star-badge";
+import { getCoach } from "@/lib/coach";
+import { getUploadAllowance } from "@/lib/uploads";
+
+// Coach home, repainted in the Captain Maged look (Dec 2026).
+// The upload count is real: it comes from our uploaded_matches table.
+
+const suites = [
+  {
+    href: "/coach/scouting",
+    tag: "Recruitment",
+    title: "Scouting intelligence",
+    text: "Search across every covered league, compare player profiles, and build evidence-led shortlists.",
+    tags: ["Player search", "Similarity", "Shortlists"],
+    cta: "Open scouting",
+  },
+  {
+    href: "/coach/tactical-analysis",
+    tag: "Match preparation",
+    title: "Tactical analysis",
+    text: "Upload footage, map formations and space, then turn match events into an actionable game plan.",
+    tags: ["Video", "Formations", "Danger map"],
+    cta: "Open analysis",
+  },
+];
 
 export default async function CoachPage() {
-  const user = await verifySession();
-  const clubName = String(user.user_metadata?.club_name ?? "your club");
-  const firstName = (user.email?.split("@")[0] ?? "coach")
-    .split(/[._-]/)[0]
-    .replace(/^./, (letter) => letter.toUpperCase());
+  const coach = await getCoach();
+  if (!coach) redirect("/");
+  const clubName = coach.club.name;
+  const firstName = coach.name.split(" ")[0];
+  const allowance = await getUploadAllowance(coach.club.clubId);
 
   return (
-    <div className={styles.page}>
-      <header className={styles.topbar}>
-        <div><span>COACH COMMAND CENTER</span><h1>Good evening, {firstName}.</h1></div>
-        <div className={styles.status}><i /> DATA SYSTEMS ONLINE</div>
+    <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 sm:px-8">
+      <header className="flex flex-col gap-1">
+        <span className="text-sm font-semibold text-muted-foreground">Coach workspace · {clubName}</span>
+        <h1 className="font-display text-4xl italic font-black leading-tight">Good evening, {firstName}.</h1>
       </header>
 
-      <section className={styles.hero}>
-        <div>
-          <span className={styles.kicker}>NOVA INTELLIGENCE · {clubName.toUpperCase()}</span>
-          <h2>TURN EVERY MATCH<br />INTO AN <em>ADVANTAGE.</em></h2>
-          <p>
-            Your central workspace for player recruitment and tactical preparation.
-            Start with one of the analysis suites below.
+      <section className="grid grid-cols-[minmax(0,1fr)] items-center gap-8 rounded-3xl border-4 border-edge bg-card p-6 text-card-foreground shadow-[0_8px_0_var(--edge)] sm:p-10 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="flex flex-col gap-5">
+          <h2 className="font-display text-4xl italic font-black leading-[1.05] sm:text-5xl">
+            Turn every match into an advantage.
+          </h2>
+          <p className="max-w-xl text-lg text-muted-foreground">
+            Your central workspace for player recruitment and tactical preparation. Start with one of the
+            analysis suites below.
           </p>
+          <div>
+            <Link href="/coach/tactical-analysis" className={buttonClass()}>
+              Upload match
+            </Link>
+          </div>
         </div>
-        <div className={styles.pitchGraphic} aria-hidden="true">
-          <div className={styles.pitchCircle} />
-          <i className={styles.playerOne} /><i className={styles.playerTwo} />
-          <i className={styles.playerThree} /><i className={styles.playerFour} />
+        {allowance && (
+          <div className="flex items-center gap-5 rounded-2xl border-4 border-edge bg-background p-5">
+            <StarBadge value={allowance.left} label="uploads left this month" size={110} />
+            <div className="flex flex-col gap-1">
+              <span className="font-display text-2xl italic font-black leading-tight">
+                Uploads left
+                <br />
+                this month
+              </span>
+              <span className="text-sm text-muted-foreground">
+                {allowance.planName} plan · {allowance.perMonth} a month
+              </span>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-5">
+        <h2 className="font-display text-3xl italic font-black">Analysis suites</h2>
+        <div className="grid gap-8 md:grid-cols-2">
+          {suites.map((s) => (
+            <Link
+              key={s.href}
+              href={s.href}
+              className="flex flex-col gap-3 rounded-3xl border-4 border-edge bg-card p-7 text-card-foreground no-underline shadow-[0_7px_0_var(--edge)] transition-[translate,box-shadow] duration-100 hover:-translate-y-1 hover:shadow-[0_11px_0_var(--edge)] focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ring motion-reduce:transition-none"
+            >
+              <span className="text-sm font-semibold text-muted-foreground">{s.tag}</span>
+              <h3 className="font-display text-3xl italic font-black leading-tight">{s.title}</h3>
+              <p className="text-muted-foreground">{s.text}</p>
+              <div className="flex flex-wrap gap-2">
+                {s.tags.map((t) => (
+                  <span key={t} className="rounded-full border-2 border-edge bg-background px-3 py-0.5 text-sm font-semibold">
+                    {t}
+                  </span>
+                ))}
+              </div>
+              <span className="mt-2 font-semibold text-primary">
+                {s.cta} <span aria-hidden>→</span>
+              </span>
+            </Link>
+          ))}
         </div>
       </section>
 
-      <div className={styles.sectionTitle}>
-        <div><span>01</span><h3>Analysis suites</h3></div>
-        <small>SELECT A WORKSPACE TO BEGIN</small>
-      </div>
-
-      <section className={styles.featureGrid}>
-        <Link href="/coach/scouting" className={styles.featureCard}>
-          <div className={styles.featureIcon}>◎</div>
-          <span className={styles.cardIndex}>01 / RECRUITMENT</span>
-          <h3>SCOUTING<br />INTELLIGENCE</h3>
-          <p>Search across every covered league, compare player profiles, and build evidence-led shortlists.</p>
-          <div className={styles.cardTags}><span>PLAYER SEARCH</span><span>SIMILARITY</span><span>SHORTLISTS</span></div>
-          <b className={styles.openLink}>OPEN SCOUTING <i>→</i></b>
-        </Link>
-        <Link href="/coach/tactical-analysis" className={`${styles.featureCard} ${styles.blueCard}`}>
-          <div className={styles.featureIcon}>◇</div>
-          <span className={styles.cardIndex}>02 / MATCH PREPARATION</span>
-          <h3>TACTICAL<br />ANALYSIS</h3>
-          <p>Upload footage, map formations and space, then turn match events into an actionable game plan.</p>
-          <div className={styles.cardTags}><span>VIDEO</span><span>FORMATIONS</span><span>DANGER MAP</span></div>
-          <b className={styles.openLink}>OPEN ANALYSIS <i>→</i></b>
-        </Link>
-      </section>
-
-      <section className={styles.activityPanel}>
-        <div><span className={styles.kicker}>WORKSPACE SUMMARY</span><h3>Ready for your first analysis</h3><p>Recent projects and saved reports will appear here.</p></div>
-        <div className={styles.summaryStats}>
-          <span><b>0</b><small>SCOUTING LISTS</small></span>
-          <span><b>0</b><small>MATCH PROJECTS</small></span>
-          <span><b>10</b><small>COVERED LEAGUES</small></span>
+      <section className="flex flex-col gap-6 rounded-3xl border-4 border-edge bg-card p-7 text-card-foreground sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <h2 className="font-display text-2xl italic font-black">
+            {allowance && allowance.totalUploads > 0 ? "Your matches" : "Ready for your first analysis"}
+          </h2>
+          <p className="text-muted-foreground">Recent projects and saved reports will appear here.</p>
+        </div>
+        <div className="flex gap-8">
+          {[
+            { n: allowance?.totalUploads ?? 0, label: "Matches uploaded" },
+            { n: 10, label: "Covered leagues" },
+          ].map((s) => (
+            <div key={s.label} className="flex flex-col">
+              <b className="font-display text-4xl italic font-black text-primary">{s.n}</b>
+              <small className="text-sm text-muted-foreground">{s.label}</small>
+            </div>
+          ))}
         </div>
       </section>
     </div>

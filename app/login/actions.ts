@@ -30,12 +30,13 @@ export async function loginAction(
     return { error: "Invalid email or password." };
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", data.user.id)
-    .single();
+  // Coaches are people in our coaches list (the old "profiles" table does
+  // not exist in the Supabase project). Everyone else goes to the fan pages.
+  const { data: coach } = await supabase
+    .from("coaches")
+    .select("coach_id")
+    .eq("coach_id", data.user.id)
+    .maybeSingle();
 
-  const role = profile?.role ?? data.user.user_metadata.role;
-  redirect(role === "fan" ? "/fan" : "/coach");
+  redirect(coach ? "/coach" : "/fan");
 }
