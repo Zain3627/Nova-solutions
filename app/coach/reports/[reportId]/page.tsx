@@ -2,12 +2,12 @@ import { notFound, redirect } from "next/navigation";
 import { MatchMini } from "@/components/match-mini";
 import { PageHeader } from "@/components/ui/back-link";
 import { TeamBadge } from "@/components/ui/team-badge";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { getCoach } from "@/lib/coach";
 import { getReport, getTeam } from "@/lib/opponents";
 
-// One report (Website.pdf decision 62): the LLM report + the matches it used.
-// Report pages stay calm. The LLM file itself (one file in S3, decision 48)
-// is not connected yet.
+// One report (Website.pdf decision 62): the report page Nova wrote (one HTML file,
+// passed through ./file from the Nova API) + the matches it used. Report pages stay calm.
 export default async function ReportPage({ params }: { params: Promise<{ reportId: string }> }) {
   const coach = await getCoach();
   if (!coach) redirect("/");
@@ -28,13 +28,18 @@ export default async function ReportPage({ params }: { params: Promise<{ reportI
         title={team ? `${team.name} report` : "Report"}
       />
 
+      {report.status === "writing" && <AutoRefresh seconds={10} />}
       <section className="flex flex-col gap-4 rounded-3xl border-4 border-edge bg-card p-6 text-card-foreground sm:p-8">
         <div className="flex items-center gap-4">
           {team && <TeamBadge name={team.name} code={team.name.slice(0, 3).toUpperCase()} logoUrl={team.logo} size={64} />}
           <h2 className="font-display text-2xl italic font-black">Full report</h2>
         </div>
         {report.status === "ready" && report.fileAddress ? (
-          <p className="text-muted-foreground">The report file is ready. Showing it here is the next step to build.</p>
+          <iframe
+            src={`/coach/reports/${report.reportId}/file`}
+            title={`${team?.name ?? "Team"} report`}
+            className="h-[80vh] w-full rounded-2xl border-4 border-edge bg-white"
+          />
         ) : report.status === "failed" ? (
           <p className="text-muted-foreground">Writing this report failed. Nova&apos;s team has been told.</p>
         ) : (

@@ -17,6 +17,7 @@ export type CoachInfo = {
   club: {
     clubId: number;
     name: string;
+    teamId: number | null;
     teamName: string;
     iconId: string | null; // SofaScore id = file name in public/club-icons
   };
@@ -31,7 +32,7 @@ type Row = {
     customer_clubs: {
       club_id: number;
       name: string;
-      teams: { name: string; source_id: number | null } | null;
+      teams: { id: number; name: string; source_id: number | null } | null;
     } | null;
   }[];
 };
@@ -43,7 +44,7 @@ export const getCoach = cache(async (): Promise<CoachInfo | null> => {
   const { data } = await supabase
     .from("coaches")
     .select(
-      "name, email, coach_clubs(has_left, is_club_admin, customer_clubs(club_id, name, teams(name, source_id)))",
+      "name, email, coach_clubs(has_left, is_club_admin, customer_clubs(club_id, name, teams(id, name, source_id)))",
     )
     .eq("coach_id", user.id)
     .maybeSingle<Row>();
@@ -61,6 +62,7 @@ export const getCoach = cache(async (): Promise<CoachInfo | null> => {
     club: {
       clubId: club.club_id,
       name: club.name,
+      teamId: club.teams?.id ?? null,
       teamName: club.teams?.name ?? club.name,
       iconId: club.teams?.source_id != null ? String(club.teams.source_id) : null,
     },

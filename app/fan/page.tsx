@@ -1,21 +1,8 @@
-import { redirect } from "next/navigation";
 import { verifySession } from "@/lib/dal";
-import { createClient } from "@/lib/supabase/server";
 import { FanOverviewView } from "./fan-overview-view";
 
 export default async function FanOverviewPage() {
   const user = await verifySession();
-  const supabase = await createClient();
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (profile?.role !== "fan") {
-    redirect("/");
-  }
 
   const displayName = String(user.user_metadata?.display_name ?? user.email?.split("@")[0] ?? "Fan");
   const firstName = displayName.split(/[._\s-]/)[0].replace(/^./, (c) => c.toUpperCase());

@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { createClient } from "@/lib/supabase/server";
 
 // Leagues, teams and reports for the Opponents pages (Website.pdf 60-62).
-// Leagues and teams come from Zain's lists (competitions, team_competitions,
-// teams); reports from our reports + report_matches tables.
+// Leagues and teams come from Zain's lists (competitions, competition_seasons,
+// teams; who plays where from player_competition_season_stats); reports from our
+// reports + report_matches tables.
 
 let iconFiles: Set<string> | null = null;
 export function teamLogo(sourceId: number | null | undefined): string | null {
@@ -24,31 +25,55 @@ export async function getLeagues(): Promise<League[]> {
   return data ?? [];
 }
 
+// Rows of player_competition_season_stats for some competition seasons: which team played in which season.
+// (The stats table is the record of who played where; read in pages of 1000, PostgREST's row cap.)
+async function teamSeasons(seasonIds: number[]): Promise<{ team_id: number; competition_season_id: number }[]> {
+  if (!seasonIds.length) return [];
+  const supabase = await createClient();
+  const out: { team_id: number; competition_season_id: number }[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data } = await supabase
+      .from("player_competition_season_stats")
+      .select("team_id, competition_season_id")
+      .in("competition_season_id", seasonIds)
+      .range(from, from + 999);
+    out.push(...(data ?? []));
+    if (!data || data.length < 1000) return out;
+  }
+}
+
 // Teams of a league in its current season.
 export async function getLeagueTeams(competitionId: number): Promise<Team[]> {
   const supabase = await createClient();
-  const { data: rows } = await supabase
-    .from("team_competitions")
-    .select("team_id")
+  const { data: seasons } = await supabase
+    .from("competition_seasons")
+    .select("id")
     .eq("competition_id", competitionId)
     .eq("is_active", true);
-  const ids = [...new Set((rows ?? []).map((r) => r.team_id as number))];
+  const rows = await teamSeasons((seasons ?? []).map((s) => s.id as number));
+  const ids = [...new Set(rows.map((r) => r.team_id))];
   if (!ids.length) return [];
   const { data: teams } = await supabase.from("teams").select("id, name, source_id").in("id", ids).order("name");
   return (teams ?? []).map((t) => ({ id: t.id, name: t.name, logo: teamLogo(t.source_id) }));
 }
 
-// The league a team plays in this season (first one found), for the default tab.
+// The domestic league a team plays in this season (first one found), for the default tab.
 export async function getTeamLeagueId(teamId: number): Promise<number | null> {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("team_competitions")
-    .select("competition_id, competition_type")
-    .eq("team_id", teamId)
+  const { data: seasons } = await supabase
+    .from("competition_seasons")
+    .select("id, competition_id, competitions!inner(competition_type)")
     .eq("is_active", true)
-    .eq("competition_type", "domestic_league")
+    .eq("competitions.competition_type", "domestic_league");
+  const byId = new Map((seasons ?? []).map((s) => [s.id as number, s.competition_id as number]));
+  const { data } = await supabase
+    .from("player_competition_season_stats")
+    .select("competition_season_id")
+    .eq("team_id", teamId)
+    .in("competition_season_id", [...byId.keys()])
     .limit(1);
-  return data?.[0]?.competition_id ?? null;
+  const season = data?.[0]?.competition_season_id as number | undefined;
+  return season !== undefined ? (byId.get(season) ?? null) : null;
 }
 
 export async function getTeam(teamId: number): Promise<Team | null> {
@@ -104,6 +129,28 @@ export async function getMatchesWithTeam(teamId: number, onlyReady = false): Pro
   if (onlyReady) q = q.eq("status", "ready");
   const { data } = await q.returns<MatchRow[]>();
   return (data ?? []).map(toCard);
+}
+
+// Every match the club uploaded, newest upload first (row rules keep it to the club).
+export async function getClubMatches(): Promise<MatchCard[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("uploaded_matches")
+    .select(MATCH_SELECT)
+    .order("uploaded_at", { ascending: false })
+    .returns<MatchRow[]>();
+  return (data ?? []).map(toCard);
+}
+
+// Every team, for picking the two teams of an upload.
+export async function getAllTeams(): Promise<{ id: number; name: string }[]> {
+  const supabase = await createClient();
+  const out: { id: number; name: string }[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data } = await supabase.from("teams").select("id, name").order("name").range(from, from + 999);
+    out.push(...(data ?? []));
+    if (!data || data.length < 1000) return out;
+  }
 }
 
 export async function getMatch(uploadId: number): Promise<MatchCard | null> {

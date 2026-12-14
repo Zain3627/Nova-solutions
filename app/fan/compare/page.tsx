@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { verifySession } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -24,16 +23,9 @@ export default async function ComparePage({
 }: {
   searchParams: Promise<{ league?: string; season?: string; players?: string }>;
 }) {
-  const user = await verifySession();
+  await verifySession();
   const supabase = await createClient();
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (profile?.role !== "fan") redirect("/");
 
   const sp = await searchParams;
   const league: LeagueValue = isLeagueValue(sp.league ?? "") ? (sp.league as LeagueValue) : LEAGUE_VALUES[0];

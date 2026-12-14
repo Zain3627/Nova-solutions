@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/ui/back-link";
 import { redirect } from "next/navigation";
 import { getCoach } from "@/lib/coach";
 import { getUploadAllowance } from "@/lib/uploads";
+import { getAllTeams } from "@/lib/opponents";
 import { UploadPanel } from "./upload-panel";
 
 // Tactical analysis page, repainted in the Captain Maged look (Dec 2026).
@@ -17,7 +18,7 @@ const steps = [
 export default async function TacticalAnalysisPage() {
   const coach = await getCoach();
   if (!coach) redirect("/");
-  const allowance = await getUploadAllowance(coach.club.clubId);
+  const [allowance, teams] = await Promise.all([getUploadAllowance(coach.club.clubId), getAllTeams()]);
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 sm:px-8">
@@ -35,7 +36,8 @@ export default async function TacticalAnalysisPage() {
       </section>
 
       <UploadPanel
-        clubName={coach.club.name}
+        clubTeam={coach.club.teamId !== null ? { id: coach.club.teamId, name: coach.club.teamName } : null}
+        teams={teams}
         left={allowance?.left ?? null}
         perMonth={allowance?.perMonth ?? null}
         planName={allowance?.planName ?? null}

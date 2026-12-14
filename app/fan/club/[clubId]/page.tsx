@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { verifySession } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -24,16 +23,9 @@ export default async function ClubPage({
   params: Promise<{ clubId: string }>;
   searchParams: Promise<{ league?: string; season?: string }>;
 }) {
-  const user = await verifySession();
+  await verifySession();
   const supabase = await createClient();
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (profile?.role !== "fan") redirect("/");
 
   const { clubId } = await params;
   const sp = await searchParams;

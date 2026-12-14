@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { verifySession } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -19,15 +18,6 @@ export default async function LeaderboardPage({
   const user = await verifySession();
   const supabase = await createClient();
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (profile?.role !== "fan") {
-    redirect("/");
-  }
 
   const sp = await searchParams;
   const rawLeague = sp.league ?? "";

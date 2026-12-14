@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { matchPill } from "@/components/match-mini";
 import { PageHeader } from "@/components/ui/back-link";
@@ -35,6 +36,11 @@ export default async function MatchPage({ params }: { params: Promise<{ uploadId
           <span className="mt-2 text-center font-semibold">{m.away.name}</span>
         </div>
       </section>
+      {m.status === "name_teams" && (
+        <Link href={`/coach/matches/${m.uploadId}/teams`} className="self-start font-semibold text-primary underline-offset-2 hover:underline">
+          Name the teams of this match <span aria-hidden>→</span>
+        </Link>
+      )}
       <p className="rounded-3xl border-4 border-dashed border-edge bg-card p-8 text-center text-muted-foreground">
         Nova&apos;s analysis of this match (momentum, formation, events) will show here once results are connected.
       </p>
