@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Coach, CoachSays } from "@/components/coach/coach";
 import { matchPill } from "@/components/match-mini";
 import { PageHeader } from "@/components/ui/back-link";
 import { StatusPill } from "@/components/ui/status-pill";
 import { TeamBadge } from "@/components/ui/team-badge";
 import { getCoach } from "@/lib/coach";
+import { matchMood } from "@/lib/match-mood";
 import { getMatch } from "@/lib/opponents";
 
 // One real match (from uploaded_matches). Nova's numbers for it (momentum,
@@ -15,6 +17,7 @@ export default async function MatchPage({ params }: { params: Promise<{ uploadId
   const id = Number((await params).uploadId);
   const m = Number.isFinite(id) ? await getMatch(id) : null;
   if (!m) notFound();
+  const mood = m.status === "analysing" ? null : matchMood(m, coach.club.teamId);
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-8 sm:px-8">
@@ -41,9 +44,16 @@ export default async function MatchPage({ params }: { params: Promise<{ uploadId
           Name the teams of this match <span aria-hidden>→</span>
         </Link>
       )}
-      <p className="rounded-3xl border-4 border-dashed border-edge bg-card p-8 text-center text-muted-foreground">
-        Nova&apos;s analysis of this match (momentum, formation, events) will show here once results are connected.
-      </p>
+      <div className="flex flex-col items-center gap-4 rounded-3xl border-4 border-dashed border-edge bg-card p-8 text-center text-muted-foreground">
+        {mood ? (
+          <CoachSays pose={mood.pose} height={200}>
+            {mood.line}
+          </CoachSays>
+        ) : (
+          <Coach pose={m.status === "analysing" ? "watch" : "thinking"} height={200} />
+        )}
+        <p>Nova&apos;s analysis of this match (momentum, formation, events) will show here once results are connected.</p>
+      </div>
     </div>
   );
 }

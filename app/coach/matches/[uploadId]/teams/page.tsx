@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { CoachSays } from "@/components/coach/coach";
 import { PageHeader } from "@/components/ui/back-link";
 import { StatusPill } from "@/components/ui/status-pill";
 import { matchPill } from "@/components/match-mini";
@@ -27,6 +28,9 @@ export default async function NameTeamsPage({ params }: { params: Promise<{ uplo
         </div>
       ) : (
         <>
+          <CoachSays pose="whistle" height={180}>
+            Look at the pictures, then tell me which team is in the red boxes.
+          </CoachSays>
           <p className="max-w-2xl text-lg">
             Nova marked one team with <b className="text-[#c8102e]">red boxes (0)</b> and the other with{" "}
             <b className="text-[#1e6fd9]">blue boxes (1)</b>. Which team is team 0?

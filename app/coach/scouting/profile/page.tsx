@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Coach } from "@/components/coach/coach";
 import { createClient } from "@/lib/supabase/server";
 import {
   isLeagueValue,
@@ -72,6 +73,7 @@ export default async function PlayerProfilePage({
                 : "No player with that exact name was found in the current league/season. Full fuzzy search is on the roadmap."}
             </p>
           </div>
+          <Coach pose="shrug" height={200} />
         </section>
       )}
 

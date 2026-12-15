@@ -17,5 +17,5 @@ export async function signOutAction() {
     }
   }
 
-  redirect("/login");
+  redirect("/login?bye=1");
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { Suspense, useActionState, useState } from "react";
+import { AuthCoach } from "@/components/coach/auth-coach";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { loginAction } from "./actions";
@@ -11,6 +12,8 @@ import { loginAction } from "./actions";
 export default function LoginPage() {
   const [state, formAction, pending] = useActionState(loginAction, undefined);
   const [showPw, setShowPw] = useState(false);
+  const [typingPw, setTypingPw] = useState(false);
+  const [touched, setTouched] = useState(false);
 
   return (
     <main className="relative isolate flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10 font-sans text-foreground">
@@ -23,6 +26,8 @@ export default function LoginPage() {
         <span key={i} aria-hidden className="absolute -z-10 h-1.5 rounded-full bg-white opacity-15" style={s} />
       ))}
 
+      <div aria-hidden className="nova-grass absolute inset-x-0 bottom-0 -z-10 h-10 border-t-4 border-edge" />
+
       <div className="flex w-full max-w-[440px] flex-col gap-6">
         <Link href="/" aria-label="Nova Solution home" className="flex items-center gap-3 self-center no-underline">
           <span className="grid size-10 place-items-center rounded-xl border-[3px] border-edge bg-primary font-display text-xl italic font-black text-white shadow-[0_4px_0_var(--edge)]">
@@ -31,7 +36,13 @@ export default function LoginPage() {
           <span className="font-display text-2xl italic font-black">Nova Solution</span>
         </Link>
 
-        <div className="overflow-hidden rounded-[20px] border-4 border-edge bg-white text-[#202d4d] shadow-[0_8px_0_var(--edge)]">
+        <div className="-mb-6 flex min-h-[150px] items-end justify-center">
+          <Suspense>
+            <AuthCoach typing={typingPw} shown={showPw} touched={touched} error={Boolean(state?.error)} />
+          </Suspense>
+        </div>
+
+        <div className="relative overflow-hidden rounded-[20px] border-4 border-edge bg-white text-[#202d4d] shadow-[0_8px_0_var(--edge)]">
           <div className="border-b-4 border-edge bg-primary px-6 py-3">
             <h1 className="font-display text-3xl italic font-black text-white [text-shadow:0_2px_0_var(--edge)]">
               Welcome back
@@ -64,6 +75,11 @@ export default function LoginPage() {
                   name="password"
                   autoComplete="current-password"
                   placeholder="Enter your password"
+                  onFocus={() => {
+                    setTypingPw(true);
+                    setTouched(true);
+                  }}
+                  onBlur={() => setTypingPw(false)}
                   className="pr-14"
                 />
                 <button

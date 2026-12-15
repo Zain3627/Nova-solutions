@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { CoachSays } from "@/components/coach/coach";
 import { MatchMini } from "@/components/match-mini";
 import { PageHeader } from "@/components/ui/back-link";
 import { buttonClass } from "@/components/ui/button";
@@ -50,9 +51,11 @@ export default async function OpponentPage({ params }: { params: Promise<{ teamI
       <section className="flex flex-col gap-5">
         <h2 className="font-display text-3xl italic font-black">Reports</h2>
         {reports.length === 0 ? (
-          <p className="rounded-3xl border-4 border-dashed border-edge bg-card p-10 text-center text-muted-foreground">
-            {`No reports about ${team.name} yet. Press "New report" and pick the matches to use.`}
-          </p>
+          <div className="flex justify-center rounded-3xl border-4 border-dashed border-edge bg-card p-10">
+            <CoachSays pose="clipboard" height={200}>
+              {`No reports about ${team.name} yet. Press "New report" and pick the matches to use.`}
+            </CoachSays>
+          </div>
         ) : (
           <ol className="flex flex-col gap-6">
             {reports.map((r, i) => (

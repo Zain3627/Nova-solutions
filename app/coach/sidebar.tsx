@@ -33,7 +33,7 @@ const navigation = [
   { href: "/coach", label: "Overview", icon: icon.home },
   { href: "/coach/scouting", label: "Scouting", icon: icon.scout },
   { href: "/coach/tactical-analysis", label: "Tactical analysis", icon: icon.tactics },
-  { href: "/coach/opponents", label: "Opponents", icon: icon.opponents },
+  { href: "/coach/opponents", label: "Opponents", icon: icon.opponents, tour: "opponents" },
 ];
 
 export function CoachSidebar({
@@ -80,6 +80,7 @@ export function CoachSidebar({
             <Link
               key={item.href}
               href={item.href}
+              data-tour={item.tour}
               aria-current={active ? "page" : undefined}
               className={[
                 "flex min-h-12 items-center gap-3 rounded-xl border-[3px] px-4 font-semibold no-underline transition-[translate,box-shadow] duration-100",

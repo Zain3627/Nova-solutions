@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Coach } from "@/components/coach/coach";
+import { CoachTour } from "@/components/coach/coach-tour";
 import { buttonClass } from "@/components/ui/button";
 import { StarBadge } from "@/components/ui/star-badge";
 import { getCoach } from "@/lib/coach";
+import { verifySession } from "@/lib/dal";
+import { timeOfDay } from "@/lib/time-of-day";
 import { getUploadAllowance } from "@/lib/uploads";
 
 // Coach home, repainted in the Captain Maged look (Dec 2026).
@@ -33,12 +37,20 @@ export default async function CoachPage() {
   const clubName = coach.club.name;
   const firstName = coach.name.split(" ")[0];
   const allowance = await getUploadAllowance(coach.club.clubId);
+  const user = await verifySession();
+  const now = timeOfDay();
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 sm:px-8">
-      <header className="flex flex-col gap-1">
+      <header className="flex items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
         <span className="text-sm font-semibold text-muted-foreground">Coach workspace · {clubName}</span>
-        <h1 className="font-display text-4xl italic font-black leading-tight">Good evening, {firstName}.</h1>
+        <h1 className="font-display text-4xl italic font-black leading-tight">
+          {now.greeting}, {firstName}.
+        </h1>
+        <CoachTour seen={user.user_metadata?.coach_tour_seen === true} />
+        </div>
+        <Coach pose={now.pose} height={240} crop="bust" />
       </header>
 
       <section className="grid grid-cols-[minmax(0,1fr)] items-center gap-8 rounded-3xl border-4 border-edge bg-card p-6 text-card-foreground shadow-[0_8px_0_var(--edge)] sm:p-10 lg:grid-cols-[minmax(0,1fr)_auto]">
@@ -51,7 +63,7 @@ export default async function CoachPage() {
             analysis suites below.
           </p>
           <div>
-            <Link href="/coach/tactical-analysis" className={buttonClass()}>
+            <Link data-tour="upload" href="/coach/tactical-analysis" className={buttonClass()}>
               Upload match
             </Link>
           </div>
@@ -73,7 +85,7 @@ export default async function CoachPage() {
         )}
       </section>
 
-      <section className="flex flex-col gap-5">
+      <section data-tour="suites" className="flex flex-col gap-5">
         <h2 className="font-display text-3xl italic font-black">Analysis suites</h2>
         <div className="grid gap-8 md:grid-cols-2">
           {suites.map((s) => (

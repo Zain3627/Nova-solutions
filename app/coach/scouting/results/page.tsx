@@ -15,6 +15,7 @@ import {
   PLAYER_BIO_SELECT,
   type PlayerBio,
 } from "@/lib/players-bio";
+import { Coach } from "@/components/coach/coach";
 import coachStyles from "../../coach.module.css";
 import styles from "./results.module.css";
 
@@ -68,13 +69,12 @@ export default async function ScoutingResultsPage({
     let bioQuery = supabase
       .from("players_bio")
       .select(PLAYER_BIO_SELECT)
-      .in("team_id", distinctTeamIds)
-      .returns<PlayerBio[]>();
+      .in("team_id", distinctTeamIds);
 
     if (position) bioQuery = bioQuery.eq("player_position", position);
     if (foot) bioQuery = bioQuery.eq("player_preferred_foot", foot);
 
-    const { data: bioData, error } = await bioQuery;
+    const { data: bioData, error } = await bioQuery.returns<PlayerBio[]>();
     if (error) {
       console.error("Scouting results bio lookup failed:", error.message);
       bioError = true;
@@ -168,6 +168,7 @@ export default async function ScoutingResultsPage({
             <h3>No players match these filters</h3>
             <p>Try widening the age range or clearing a filter.</p>
           </div>
+          <Coach pose="shrug" height={200} />
         </section>
       )}
 

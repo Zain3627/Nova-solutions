@@ -3,9 +3,11 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { CoachSays, type CoachPose } from "@/components/coach/coach";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StarBadge } from "@/components/ui/star-badge";
+import { Ball } from "@/components/football";
 
 // Upload box (Captain Maged look). The coach names both teams, the date and the
 // final score, then the video goes straight from the browser to the Nova API
@@ -64,6 +66,17 @@ export function UploadPanel({ clubTeam, teams, left, perMonth, planName }: Props
   const busy = progress !== null;
   const ready = homeId && awayId && homeId !== awayId && date && homeGoals !== "" && awayGoals !== "" && fileName;
 
+  // What the coach mascot does and says next to the form.
+  const [pose, line]: [CoachPose, string] = busy
+    ? ["laptop", "Uploading your match. Keep this page open."]
+    : noneLeft
+      ? ["stop", "That's all your uploads for this month."]
+      : error
+        ? ["encourage", "That didn't work. Check the message and try again."]
+        : ready
+          ? ["thumbs-up", "All set. Press Upload match."]
+          : ["explain", "Tell me who played and the score, then choose the video."];
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     const file = fileRef.current?.files?.[0];
@@ -106,14 +119,22 @@ export function UploadPanel({ clubTeam, teams, left, perMonth, planName }: Props
       setError(sent.detail || "The upload failed. Try again.");
       return;
     }
-    router.push("/coach/tactical-analysis/projects");
+    router.push("/coach/tactical-analysis/projects?uploaded=1");
   }
 
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] items-center gap-8 rounded-3xl border-4 border-dashed border-primary bg-card p-6 text-card-foreground sm:p-10 lg:grid-cols-[minmax(0,1fr)_auto]">
       <form onSubmit={submit} className="flex flex-col gap-4">
         <span className="text-sm font-semibold text-muted-foreground">New match project</span>
-        <h2 className="font-display text-3xl italic font-black">Upload match footage</h2>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h2 className="font-display text-3xl italic font-black">Upload match footage</h2>
+          {left !== null && (
+            <div className="flex items-center gap-2 rounded-full border-[3px] border-edge bg-background py-1 pl-2 pr-4">
+              <StarBadge value={left} label="uploads left this month" size={48} />
+              <span className="text-sm font-semibold">uploads left this month</span>
+            </div>
+          )}
+        </div>
         <p className="text-muted-foreground">Name both teams, the date and the final score, then choose the video of the full match.</p>
 
         <datalist id="upload-teams">
@@ -173,8 +194,11 @@ export function UploadPanel({ clubTeam, teams, left, perMonth, planName }: Props
 
         {busy && (
           <div role="status" className="flex max-w-xl flex-col gap-1">
-            <div className="h-4 overflow-hidden rounded-full border-2 border-edge bg-white">
-              <div className="h-full bg-primary" style={{ width: `${Math.round((progress ?? 0) * 100)}%` }} />
+            <div className="relative my-2 h-4 rounded-full border-2 border-edge bg-white">
+              <div className="nova-grass h-full rounded-full" style={{ width: `${Math.round((progress ?? 0) * 100)}%` }} />
+              <span className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: `${Math.round((progress ?? 0) * 100)}%` }}>
+                <Ball className="size-7" />
+              </span>
             </div>
             <span className="text-sm font-semibold">Uploading… {Math.round((progress ?? 0) * 100)}%</span>
           </div>
@@ -190,16 +214,9 @@ export function UploadPanel({ clubTeam, teams, left, perMonth, planName }: Props
           </p>
         )}
       </form>
-      {left !== null && (
-        <div className="flex items-center gap-4">
-          <StarBadge value={left} label="uploads left this month" size={96} />
-          <span className="font-display text-xl italic font-black leading-tight">
-            Uploads left
-            <br />
-            this month
-          </span>
-        </div>
-      )}
+      <CoachSays pose={pose} layout="column" height={300}>
+        {line}
+      </CoachSays>
     </section>
   );
 }

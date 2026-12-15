@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { CoachSays } from "@/components/coach/coach";
 import type { Club } from "@/lib/clubs";
 import type { LeagueValue } from "@/lib/leagues";
 import { signupAction } from "./actions";
@@ -25,6 +26,8 @@ export function SignupForm({ leagues }: { leagues: LeagueOption[] }) {
   const [clubSearch, setClubSearch] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [typingPassword, setTypingPassword] = useState(false);
+  const hiding = typingPassword && !showPassword;
 
   const selectedLeague = leagues.find((item) => item.value === league);
   const visibleClubs = useMemo(() => {
@@ -64,6 +67,11 @@ export function SignupForm({ leagues }: { leagues: LeagueOption[] }) {
               One workspace for recruitment intelligence, opposition research,
               and match-day tactical decisions.
             </p>
+          </div>
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: 24 }}>
+            <CoachSays pose={hiding ? "cover-eyes" : "female-wave"} height={300} crop="bust" layout="column">
+              {hiding ? "Eyes closed. Type away." : "Hi! Let's set up your account."}
+            </CoachSays>
           </div>
           <div className="story-stats">
             <div><strong>10</strong><span>domestic leagues</span></div>
@@ -169,7 +177,7 @@ export function SignupForm({ leagues }: { leagues: LeagueOption[] }) {
               </div>
             )}
 
-            <div className="password-row">
+            <div className="password-row" onFocus={(event) => setTypingPassword(event.target instanceof HTMLInputElement)} onBlur={() => setTypingPassword(false)}>
               <label className="field">
                 <span>Password</span>
                 <span className="password-input">

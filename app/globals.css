@@ -50,6 +50,53 @@ html[data-theme="light"] {
   60%, 100% { left: 160%; }
 }
 
+/* Coach mascot: he fades in, then stays still apart from his hand, eyes or mouth. */
+@keyframes nova-coach-enter { from { opacity: 0; } to { opacity: 1; } }
+@keyframes nova-coach-leave { from { opacity: 1; } to { opacity: 0; } }
+/* Only the hand moves; coach.tsx says where each wrist is. */
+@keyframes nova-coach-wave {
+  0%, 100% { rotate: 0deg; }
+  15%, 45%, 75% { rotate: -13deg; }
+  30%, 60% { rotate: 12deg; }
+}
+/* Loading screens: he only shows up if the wait is long enough to notice. */
+.nova-coach-late { animation: nova-coach-enter 0.3s ease-out 0.5s both; }
+.nova-coach-enter { animation: nova-coach-enter 0.25s ease-out both; }
+.nova-coach-leave { animation: nova-coach-leave 0.25s ease-in both; }
+.nova-coach-wave {
+  will-change: transform;
+  animation: nova-coach-wave 2.2s ease-in-out 0.3s 2;
+}
+/* Second pictures: the two always take turns, so only one is visible. */
+@keyframes nova-coach-blink-first { 0% { opacity: 1; } 96% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes nova-coach-blink-second { 0% { opacity: 0; } 96% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes nova-coach-talk-first { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes nova-coach-talk-second { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 0; } }
+.nova-coach-blink-second,
+.nova-coach-talk-second {
+  opacity: 0;
+}
+.nova-coach-blink-first { animation: nova-coach-blink-first 4s step-end infinite; }
+.nova-coach-blink-second { animation: nova-coach-blink-second 4s step-end infinite; }
+.nova-coach-talk-first { animation: nova-coach-talk-first 0.44s step-end 0.35s 5; }
+.nova-coach-talk-second { animation: nova-coach-talk-second 0.44s step-end 0.35s 5; }
+@media (prefers-reduced-motion: reduce) {
+  .nova-coach-enter,
+  .nova-coach-wave,
+  [class*="nova-coach-blink"],
+  [class*="nova-coach-talk"] {
+    animation: none;
+  }
+  .nova-coach-leave {
+    display: none;
+  }
+}
+
+/* Mown grass, used under the coach, on the upload bar and at the foot of login. */
+.nova-grass {
+  background: repeating-linear-gradient(90deg, var(--ready) 0 18px, #58bd62 18px 36px);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

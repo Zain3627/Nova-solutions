@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Ball } from "@/components/football";
 
 // Square chunky "back" button used in page headers.
 export function BackLink({ href, label }: { href: string; label: string }) {
@@ -21,7 +22,10 @@ export function PageHeader({ back, backLabel, kicker, title }: { back: string; b
     <header className="flex items-center gap-4">
       <BackLink href={back} label={backLabel} />
       <div className="flex min-w-0 flex-col">
-        <span className="text-sm font-semibold text-muted-foreground">{kicker}</span>
+        <span className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+          <Ball className="size-4" />
+          {kicker}
+        </span>
         <h1 className="font-display text-4xl italic font-black leading-tight">{title}</h1>
       </div>
     </header>
