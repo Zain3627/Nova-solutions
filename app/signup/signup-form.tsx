@@ -166,7 +166,7 @@ export function SignupForm({ leagues }: { leagues: LeagueOption[] }) {
                           onClick={() => setClubId(club.id)}
                           aria-pressed={clubId === club.id}
                         >
-                          <span className="crest"><Image src={club.logo} alt="" width={44} height={44} /></span>
+                          <span className="crest">{club.logo ? <Image src={club.logo} alt="" width={44} height={44} /> : club.name.slice(0, 1)}</span>
                           <span>{club.name}</span>
                           <i>✓</i>
                         </button>

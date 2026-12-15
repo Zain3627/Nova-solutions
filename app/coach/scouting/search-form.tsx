@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { CURRENT_SEASON } from "@/lib/leagues";
 import styles from "../coach.module.css";
 
 type Suggestion = { name: string; team: string; rating: number | null };
@@ -23,7 +24,7 @@ export function ScoutingSearchForm() {
     }
     debounceRef.current = setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ league: "premier_league", season: "25_26", q: query });
+        const params = new URLSearchParams({ league: "premier_league", season: CURRENT_SEASON, q: query });
         const res = await fetch(`/api/players/search?${params.toString()}`);
         const data = await res.json();
         setSuggestions(data.players ?? []);
@@ -40,7 +41,7 @@ export function ScoutingSearchForm() {
   function openProfile(playerName: string) {
     const trimmed = playerName.trim();
     if (!trimmed) return;
-    const params = new URLSearchParams({ name: trimmed, league: "premier_league", season: "25_26" });
+    const params = new URLSearchParams({ name: trimmed, league: "premier_league", season: CURRENT_SEASON });
     setOpen(false);
     router.push(`/coach/scouting/profile?${params.toString()}`);
   }

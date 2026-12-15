@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { Coach } from "@/components/coach/coach";
-import { createClient } from "@/lib/supabase/server";
 import {
+  CURRENT_SEASON,
   isLeagueValue,
   isSeasonValue,
-  getPlayersTableName,
   type LeagueValue,
   type SeasonValue,
 } from "@/lib/leagues";
-import { PLAYER_STATS_SELECT, type PlayerStatRow } from "@/lib/stats";
+import { findSeasonPlayer } from "@/lib/player-stats";
+import type { PlayerStatRow } from "@/lib/stats";
 import { PlayerProfileView } from "./profile-view";
 import styles from "../../coach.module.css";
 
@@ -20,26 +20,18 @@ export default async function PlayerProfilePage({
   const sp = await searchParams;
   const name = (sp.name ?? "").trim();
   const league: LeagueValue = isLeagueValue(sp.league ?? "") ? (sp.league as LeagueValue) : "premier_league";
-  const season: SeasonValue = isSeasonValue(sp.season ?? "") ? (sp.season as SeasonValue) : "25_26";
+  const season: SeasonValue = isSeasonValue(sp.season ?? "") ? (sp.season as SeasonValue) : CURRENT_SEASON;
 
   let player: PlayerStatRow | null = null;
   let queryFailed = false;
 
   if (name) {
-    const supabase = await createClient();
-    const tableName = getPlayersTableName(league, season);
-    const { data, error } = await supabase
-      .from(tableName)
-      .select(PLAYER_STATS_SELECT)
-      .ilike("player_name", name)
-      .limit(1)
-      .returns<PlayerStatRow[]>();
-
-    if (error) {
-      console.error(`Failed to load player "${name}" from ${tableName}:`, error.message);
+    const result = await findSeasonPlayer(league, season, name);
+    if (result.error) {
+      console.error(`Failed to load player "${name}" (${league} ${season}):`, result.error);
       queryFailed = true;
     }
-    player = data?.[0] ?? null;
+    player = result.player;
   }
 
   return (

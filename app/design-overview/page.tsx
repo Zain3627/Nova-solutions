@@ -122,7 +122,7 @@ export default function DesignOverviewPage() {
         route="/coach/scouting/results"
         status="live"
         note={
-          "A real, filterable player-card grid — league, position, preferred foot, age range, and minimum rating, each card linking to its Player Profile. Backed by a new players_bio table (position/DOB/foot data the per-season stat tables never carried) joined against the live stats."
+          "A real, filterable player-card grid — league, position, preferred foot, age range, and minimum rating, each card linking to its Player Profile. Backed by the players table (position/DOB/foot) joined against the season's player_competition_season_stats."
         }
       >
         <div className={styles.row}>

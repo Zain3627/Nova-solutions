@@ -19,28 +19,6 @@ export function isFoot(value: string): value is PreferredFoot {
   return (FEET as string[]).includes(value);
 }
 
-export type PlayerBio = {
-  player_id: number;
-  player_name: string;
-  team_id: number;
-  team_name: string;
-  player_position: PlayerPosition | null;
-  player_date_of_birth: string | null;
-  player_preferred_foot: PreferredFoot | null;
-  player_country_name: string | null;
-};
-
-export const PLAYER_BIO_SELECT = [
-  "player_id",
-  "player_name",
-  "team_id",
-  "team_name",
-  "player_position",
-  "player_date_of_birth",
-  "player_preferred_foot",
-  "player_country_name",
-].join(",");
-
 export function ageFromDob(dob: string | null): number | null {
   if (!dob) return null;
   const birth = new Date(dob);

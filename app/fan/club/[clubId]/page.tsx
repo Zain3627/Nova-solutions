@@ -1,18 +1,16 @@
 import Link from "next/link";
 import { verifySession } from "@/lib/dal";
-import { createClient } from "@/lib/supabase/server";
 import {
   LEAGUES,
   SEASONS,
+  CURRENT_SEASON,
   LEAGUE_VALUES,
-  SEASON_VALUES,
   isLeagueValue,
   isSeasonValue,
-  getPlayersTableName,
   type LeagueValue,
   type SeasonValue,
 } from "@/lib/leagues";
-import { PLAYER_STATS_SELECT, type PlayerStatRow } from "@/lib/stats";
+import { getSeasonPlayers } from "@/lib/player-stats";
 import { ClubView } from "./club-view";
 import shared from "../../fan-shared.module.css";
 
@@ -24,25 +22,19 @@ export default async function ClubPage({
   searchParams: Promise<{ league?: string; season?: string }>;
 }) {
   await verifySession();
-  const supabase = await createClient();
-
 
   const { clubId } = await params;
   const sp = await searchParams;
   const league: LeagueValue = isLeagueValue(sp.league ?? "") ? (sp.league as LeagueValue) : LEAGUE_VALUES[0];
-  const season: SeasonValue = isSeasonValue(sp.season ?? "")
-    ? (sp.season as SeasonValue)
-    : SEASON_VALUES[SEASON_VALUES.length - 1];
+  const season: SeasonValue = isSeasonValue(sp.season ?? "") ? (sp.season as SeasonValue) : CURRENT_SEASON;
 
-  const tableName = getPlayersTableName(league, season);
-  const { data: squad, error } = await supabase
-    .from(tableName)
-    .select(PLAYER_STATS_SELECT)
-    .eq("team_id", Number(clubId))
-    .returns<PlayerStatRow[]>();
-
+  // clubId is teams.id (the leaderboard links here with each row's team_id).
+  const teamId = Number(clubId);
+  const { players: squad, error } = Number.isInteger(teamId)
+    ? await getSeasonPlayers(league, season, teamId)
+    : { players: [], error: null };
   if (error) {
-    console.error(`Failed to load club ${clubId} from ${tableName}:`, error.message);
+    console.error(`Failed to load club ${clubId} (${league} ${season}):`, error);
   }
 
   const leagueLabel = LEAGUES.find((l) => l.value === league)?.label ?? league;
@@ -65,8 +57,7 @@ export default async function ClubPage({
       </header>
       <main className={shared.main}>
         <ClubView
-          clubId={clubId}
-          squad={squad ?? []}
+          squad={squad}
           league={league}
           season={season}
           leagueLabel={leagueLabel}

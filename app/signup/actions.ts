@@ -37,19 +37,19 @@ export async function signupAction(
     ) {
       return { error: "Please select a league." };
     }
-    const club = getClubsForLeague(league as LeagueValue).find(
-      (entry) => entry.id === clubId
-    );
-    if (!club) return { error: "Please select your club." };
   }
 
-  const supabase = await createClient();
   const selectedClub =
     role === "pro"
-      ? getClubsForLeague(league as LeagueValue).find(
+      ? (await getClubsForLeague(league as LeagueValue)).find(
           (entry) => entry.id === clubId
         )
       : undefined;
+  if (role === "pro" && !selectedClub) {
+    return { error: "Please select your club." };
+  }
+
+  const supabase = await createClient();
 
   const { data, error } = await supabase.auth.signUp({
     email,

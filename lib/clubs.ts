@@ -1,83 +1,52 @@
 import "server-only";
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { createClient } from "@/lib/supabase/server";
+import { teamLogo } from "@/lib/opponents";
+import { readAll } from "@/lib/player-stats";
 import type { LeagueValue } from "@/lib/leagues";
 
+// The clubs a coach can pick at sign-up: every team with a stats row in the
+// league's active season (competition_seasons.is_active).
+
 export type Club = {
-  id: string;
+  id: string; // SofaScore team id (teams.source_id), also the club-icons file name
   name: string;
-  logo: string;
+  logo: string | null;
 };
 
-const CLUB_DATA_FILES: Partial<Record<LeagueValue, string>> = {
-  premier_league: "premier_league/PL_25_26_players.csv",
-  la_liga: "la_liga/liga_25_26_players.csv",
-  bundesliga: "bundesliga/bund_25_26_players.csv",
-  serie_a: "serie_a/serie_25_26_players.csv",
-  ligue_1: "ligue_1/ligue1_25_26_players.csv",
-  turkish_super_lig: "turkish_super_lig/turkish_25_26_players.csv",
-  saudi_pro_league: "saudi_pro_league/saudi_25_26_players.csv",
-  egyptian_premier_league:
-    "egyptian_premier_league/EPL_25_26_players.csv",
-  botola_pro: "botola_pro/botola_25_26_players.csv",
-  algerian_ligue_1: "algerian_ligue_1/algerian_25_26_players.csv",
-};
+export async function getClubsForLeague(league: LeagueValue): Promise<Club[]> {
+  const supabase = await createClient();
 
-const clubCache = new Map<LeagueValue, Club[]>();
+  const { data: seasons, error: seasonError } = await supabase
+    .from("competition_seasons")
+    .select("id, competitions!inner(slug)")
+    .eq("competitions.slug", league)
+    .eq("is_active", true);
+  if (seasonError) console.error(`Active season lookup failed for ${league}:`, seasonError.message);
+  const seasonIds = (seasons ?? []).map((s) => s.id as number);
+  if (!seasonIds.length) return [];
 
-function parseCsvLine(line: string) {
-  const fields: string[] = [];
-  let current = "";
-  let quoted = false;
-
-  for (let index = 0; index < line.length; index += 1) {
-    const char = line[index];
-    if (char === '"') {
-      if (quoted && line[index + 1] === '"') {
-        current += '"';
-        index += 1;
-      } else {
-        quoted = !quoted;
-      }
-    } else if (char === "," && !quoted) {
-      fields.push(current);
-      current = "";
-      if (fields.length === 5) break;
-    } else {
-      current += char;
-    }
-  }
-
-  if (fields.length < 5) fields.push(current);
-  return fields;
-}
-
-export function getClubsForLeague(league: LeagueValue): Club[] {
-  const cached = clubCache.get(league);
-  if (cached) return cached;
-
-  const relativePath = CLUB_DATA_FILES[league];
-  if (!relativePath) return [];
-
-  const csv = readFileSync(join(process.cwd(), "data", relativePath), "utf8");
-  const uniqueClubs = new Map<string, Club>();
-
-  for (const line of csv.split(/\r?\n/).slice(1)) {
-    if (!line) continue;
-    const [, , , id, name] = parseCsvLine(line);
-    if (id && name && !uniqueClubs.has(id)) {
-      uniqueClubs.set(id, {
-        id,
-        name,
-        logo: `/club-icons/${id}.png`,
-      });
-    }
-  }
-
-  const clubs = [...uniqueClubs.values()].sort((a, b) =>
-    a.name.localeCompare(b.name)
+  const { rows, error } = await readAll<{ team_id: number }>((from, to) =>
+    supabase
+      .from("player_competition_season_stats")
+      .select("team_id")
+      .in("competition_season_id", seasonIds)
+      .order("team_id")
+      .range(from, to)
   );
-  clubCache.set(league, clubs);
-  return clubs;
+  if (error) console.error(`Club lookup failed for ${league}:`, error);
+  const teamIds = [...new Set(rows.map((r) => r.team_id))];
+  if (!teamIds.length) return [];
+
+  const { data: teams } = await supabase
+    .from("teams")
+    .select("name, source_id")
+    .in("id", teamIds)
+    .order("name");
+
+  return (teams ?? []).map((t) => ({
+    id: String(t.source_id),
+    name: t.name,
+    logo: teamLogo(t.source_id),
+  }));
 }

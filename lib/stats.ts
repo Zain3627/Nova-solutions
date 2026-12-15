@@ -135,18 +135,13 @@ export const STAT_COLUMNS: { key: StatKey; label: string; category: StatCategory
   { key: "topSpeed", label: "Top Speed", category: "physical" },
 ];
 
+// One player's stats for one team in one league season (see lib/player-stats.ts).
 export type PlayerStatRow = {
   player_name: string;
   team_name: string;
-  team_id: number;
+  team_id: number; // teams.id
+  team_logo: string | null;
 } & Record<StatKey, number | null>;
-
-export const PLAYER_STATS_SELECT = [
-  "player_name",
-  "team_name",
-  "team_id",
-  ...STAT_COLUMNS.map((c) => c.key),
-].join(",");
 
 // Metrics where a lower number is the better outcome — used to decide which
 // side wins a stat row on the compare page.

@@ -5,14 +5,12 @@ import type { PlayerStatRow } from "@/lib/stats";
 import styles from "./club.module.css";
 
 export function ClubView({
-  clubId,
   squad,
   league,
   season,
   leagueLabel,
   seasonLabel,
 }: {
-  clubId: string;
   squad: PlayerStatRow[];
   league: LeagueValue;
   season: SeasonValue;
@@ -30,6 +28,7 @@ export function ClubView({
   }
 
   const clubName = squad[0].team_name;
+  const clubLogo = squad[0].team_logo;
   const ratings = squad.map((p) => p.rating).filter((v): v is number => typeof v === "number" && v > 0);
   const avgRating = ratings.length > 0 ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null;
   const totalGoals = sumStat(squad, "goals");
@@ -41,7 +40,7 @@ export function ClubView({
     <>
       <section className={styles.heroCard}>
         <span className={styles.crest}>
-          <Image src={`/club-icons/${clubId}.png`} alt="" width={56} height={56} />
+          {clubLogo ? <Image src={clubLogo} alt="" width={56} height={56} /> : clubName.slice(0, 1)}
         </span>
         <div className={styles.identity}>
           <span className={styles.kicker}>{leagueLabel.toUpperCase()} · {seasonLabel}</span>

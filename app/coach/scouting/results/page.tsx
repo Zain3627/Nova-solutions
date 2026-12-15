@@ -2,8 +2,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import {
   COACH_LEAGUES,
+  CURRENT_SEASON,
   isLeagueValue,
-  getPlayersTableName,
   type LeagueValue,
 } from "@/lib/leagues";
 import {
@@ -12,17 +12,24 @@ import {
   isPosition,
   isFoot,
   ageFromDob,
-  PLAYER_BIO_SELECT,
-  type PlayerBio,
+  type PlayerPosition,
 } from "@/lib/players-bio";
+import { getCompetitionSeasonId, readAll } from "@/lib/player-stats";
 import { Coach } from "@/components/coach/coach";
 import coachStyles from "../../coach.module.css";
 import styles from "./results.module.css";
 
-const SEASON = "25_26" as const;
+const SEASON = CURRENT_SEASON;
 const RESULT_LIMIT = 24;
 
-type StatsRow = { player_id: number; rating: number | null; matchesStarted: number | null };
+type Row = {
+  player_id: number;
+  team_id: number;
+  rating: number | null;
+  matchesStarted: number | null;
+  player: { name: string; position: PlayerPosition | null; date_of_birth: string | null };
+  team: { name: string };
+};
 
 export default async function ScoutingResultsPage({
   searchParams,
@@ -47,47 +54,36 @@ export default async function ScoutingResultsPage({
   const sort = sp.sort === "age" ? "age" : "rating";
 
   const supabase = await createClient();
-  const statsTable = getPlayersTableName(league, SEASON);
+  const seasonId = await getCompetitionSeasonId(supabase, league, SEASON);
 
-  const { data: statsData, error: statsError } = await supabase
-    .from(statsTable)
-    .select("player_id,rating,matchesStarted")
-    .returns<StatsRow[]>();
+  // Stats rows of the season joined to each player's bio (players table);
+  // position and foot filters run in the database.
+  const { rows, error: loadError } =
+    seasonId === null
+      ? { rows: [] as Row[], error: null }
+      : await readAll<Row>((from, to) => {
+          let q = supabase
+            .from("player_competition_season_stats")
+            .select(
+              "player_id, team_id, rating, matchesStarted:matches_started, player:players!inner(name, position, date_of_birth, preferred_foot), team:teams!inner(name)"
+            )
+            .eq("competition_season_id", seasonId);
+          if (position) q = q.eq("player.position", position);
+          if (foot) q = q.eq("player.preferred_foot", foot);
+          return q.order("player_id").order("team_id").range(from, to).returns<Row[]>();
+        });
+  if (loadError) console.error("Scouting results lookup failed:", loadError);
 
-  const statsById = new Map((statsData ?? []).map((r) => [r.player_id, r]));
-
-  let bio: PlayerBio[] = [];
-  let bioError = false;
-
-  if (!statsError && statsData && statsData.length > 0) {
-    // Scope the bio lookup to this league's teams (a handful of IDs) rather
-    // than every player_id individually, which would make the request URL
-    // too long for a league-sized roster.
-    const { data: teamRows } = await supabase.from(statsTable).select("team_id");
-    const distinctTeamIds = [...new Set((teamRows ?? []).map((r) => r.team_id))];
-
-    let bioQuery = supabase
-      .from("players_bio")
-      .select(PLAYER_BIO_SELECT)
-      .in("team_id", distinctTeamIds);
-
-    if (position) bioQuery = bioQuery.eq("player_position", position);
-    if (foot) bioQuery = bioQuery.eq("player_preferred_foot", foot);
-
-    const { data: bioData, error } = await bioQuery.returns<PlayerBio[]>();
-    if (error) {
-      console.error("Scouting results bio lookup failed:", error.message);
-      bioError = true;
-    }
-    bio = bioData ?? [];
-  }
-
-  let results = bio
-    .filter((b) => statsById.has(b.player_id))
-    .map((b) => {
-      const stats = statsById.get(b.player_id)!;
-      return { ...b, rating: stats.rating, matchesStarted: stats.matchesStarted, age: ageFromDob(b.player_date_of_birth) };
-    });
+  let results = rows.map((r) => ({
+    player_id: r.player_id,
+    team_id: r.team_id,
+    player_name: r.player.name,
+    team_name: r.team.name,
+    player_position: r.player.position,
+    rating: r.rating,
+    matchesStarted: r.matchesStarted,
+    age: ageFromDob(r.player.date_of_birth),
+  }));
 
   if (ageMin !== null) results = results.filter((r) => r.age !== null && r.age >= ageMin);
   if (ageMax !== null) results = results.filter((r) => r.age !== null && r.age <= ageMax);
@@ -157,11 +153,11 @@ export default async function ScoutingResultsPage({
         <button type="submit">SEARCH →</button>
       </form>
 
-      {(statsError || bioError) && (
+      {loadError && (
         <p className={styles.warning}>Something went wrong loading results — try again or adjust your filters.</p>
       )}
 
-      {!statsError && !bioError && total === 0 && (
+      {!loadError && total === 0 && (
         <section className={coachStyles.activityPanel}>
           <div>
             <span className={coachStyles.kicker}>NO MATCHES</span>
@@ -180,7 +176,7 @@ export default async function ScoutingResultsPage({
           </p>
           <div className={styles.grid}>
             {shown.map((player) => (
-              <Link key={player.player_id} href={profileHref(player.player_name)} className={styles.card}>
+              <Link key={`${player.player_id}-${player.team_id}`} href={profileHref(player.player_name)} className={styles.card}>
                 <div className={styles.avatar}>{player.player_name.slice(0, 1).toUpperCase()}</div>
                 <h3>{player.player_name}</h3>
                 <p className={styles.team}>{player.team_name}</p>

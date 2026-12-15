@@ -1,16 +1,15 @@
 import Link from "next/link";
 import { verifySession } from "@/lib/dal";
-import { createClient } from "@/lib/supabase/server";
 import {
+  CURRENT_SEASON,
   LEAGUE_VALUES,
-  SEASON_VALUES,
   isLeagueValue,
   isSeasonValue,
-  getPlayersTableName,
   type LeagueValue,
   type SeasonValue,
 } from "@/lib/leagues";
-import { PLAYER_STATS_SELECT, type PlayerStatRow } from "@/lib/stats";
+import { findSeasonPlayer, searchSeasonPlayers, type PlayerSuggestion } from "@/lib/player-stats";
+import type { PlayerStatRow } from "@/lib/stats";
 import { AddPlayerForm } from "./add-player-form";
 import { CompareView } from "./compare-view";
 import shared from "../fan-shared.module.css";
@@ -24,14 +23,10 @@ export default async function ComparePage({
   searchParams: Promise<{ league?: string; season?: string; players?: string }>;
 }) {
   await verifySession();
-  const supabase = await createClient();
-
 
   const sp = await searchParams;
   const league: LeagueValue = isLeagueValue(sp.league ?? "") ? (sp.league as LeagueValue) : LEAGUE_VALUES[0];
-  const season: SeasonValue = isSeasonValue(sp.season ?? "")
-    ? (sp.season as SeasonValue)
-    : SEASON_VALUES[SEASON_VALUES.length - 1];
+  const season: SeasonValue = isSeasonValue(sp.season ?? "") ? (sp.season as SeasonValue) : CURRENT_SEASON;
 
   const requestedNames = (sp.players ?? "")
     .split(",")
@@ -39,34 +34,27 @@ export default async function ComparePage({
     .filter(Boolean)
     .slice(0, MAX_PLAYERS);
 
-  const tableName = getPlayersTableName(league, season);
   const lookups = await Promise.all(
     requestedNames.map(async (name) => {
-      const { data, error } = await supabase
-        .from(tableName)
-        .select(PLAYER_STATS_SELECT)
-        .ilike("player_name", name)
-        .limit(1)
-        .returns<PlayerStatRow[]>();
-      if (error) console.error(`Compare lookup failed for "${name}":`, error.message);
-      return { name, player: data?.[0] ?? null };
+      const { player, error } = await findSeasonPlayer(league, season, name);
+      if (error) console.error(`Compare lookup failed for "${name}":`, error);
+      return { name, player };
     })
   );
 
   const players = lookups.map((l) => l.player).filter((p): p is PlayerStatRow => p !== null);
   const notFound = lookups.filter((l) => !l.player).map((l) => l.name);
 
-  let suggestions: { player_name: string; team_name: string; rating: number | null }[] = [];
+  let suggestions: PlayerSuggestion[] = [];
   if (players.length < MAX_PLAYERS) {
     const added = new Set(requestedNames.map((n) => n.toLowerCase()));
-    const { data } = await supabase
-      .from(tableName)
-      .select("player_name,team_name,rating")
-      .order("rating", { ascending: false, nullsFirst: false })
-      .limit(MAX_PLAYERS - players.length + requestedNames.length + 6);
-    suggestions = (data ?? [])
-      .filter((p) => !added.has(p.player_name.toLowerCase()))
-      .slice(0, 6);
+    const { players: top } = await searchSeasonPlayers(
+      league,
+      season,
+      "",
+      MAX_PLAYERS - players.length + requestedNames.length + 6
+    );
+    suggestions = top.filter((p) => !added.has(p.name.toLowerCase())).slice(0, 6);
   }
 
   function removeHref(name: string) {
@@ -130,8 +118,8 @@ export default async function ComparePage({
                 <span>TOP RATED THIS SEASON</span>
                 <div className={styles.quickAddChips}>
                   {suggestions.map((s) => (
-                    <Link key={s.player_name} href={addSuggestionHref(s.player_name)} className={styles.quickAddChip}>
-                      {s.player_name} <b>{s.rating?.toFixed(1) ?? "—"}</b>
+                    <Link key={s.name} href={addSuggestionHref(s.name)} className={styles.quickAddChip}>
+                      {s.name} <b>{s.rating?.toFixed(1) ?? "—"}</b>
                     </Link>
                   ))}
                 </div>
