@@ -93,7 +93,7 @@ export default function DesignOverviewPage() {
         id="profile"
         index="01"
         title="Player Profile"
-        route="/coach/scouting/profile"
+        route="/coach/scouting/player/[id]"
         status="live"
         note={
           "Single-player deep dive — reuses the stat categories already built for the fan leaderboards. This is the first page being built for real, wired to live Supabase data."

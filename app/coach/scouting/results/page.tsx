@@ -1,197 +1,202 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
-import {
-  COACH_LEAGUES,
-  CURRENT_SEASON,
-  isLeagueValue,
-  type LeagueValue,
-} from "@/lib/leagues";
-import {
-  POSITIONS,
-  FEET,
-  isPosition,
-  isFoot,
-  ageFromDob,
-  type PlayerPosition,
-} from "@/lib/players-bio";
-import { getCompetitionSeasonId, readAll } from "@/lib/player-stats";
-import { Coach } from "@/components/coach/coach";
-import coachStyles from "../../coach.module.css";
-import styles from "./results.module.css";
+import { redirect } from "next/navigation";
+import { CoachSays } from "@/components/coach/coach";
+import { PageHeader } from "@/components/ui/back-link";
+import { buttonClass } from "@/components/ui/button";
+import { getCoach } from "@/lib/coach";
+import { searchable } from "@/lib/scouting/catalogue";
+import { ageReference, availableSeasons, loadSeason } from "@/lib/scouting/data";
+import { SearchError, scopeOf, traitSearch } from "@/lib/scouting/engine";
+import { POSITION_PLURAL, euro, seasonLabel } from "@/lib/scouting/format";
+import { playerInfo } from "@/lib/scouting/profile";
+import { parseQuery, queryString, type SearchQuery } from "@/lib/scouting/query";
+import type { SearchResult } from "@/lib/scouting/types";
+import { ScoutingEmpty } from "../empty";
+import { ResultCard } from "./result-card";
 
-const SEASON = CURRENT_SEASON;
-const RESULT_LIMIT = 24;
+// Trait search results: the search runs on the server (lib/scouting, the TypeScript port of
+// the Python engine) from the query in the URL.
 
-type Row = {
-  player_id: number;
-  team_id: number;
-  rating: number | null;
-  matchesStarted: number | null;
-  player: { name: string; position: PlayerPosition | null; date_of_birth: string | null };
-  team: { name: string };
-};
+const STEP = 24; // players per "show more"
+const MAX_LIMIT = 240;
 
-export default async function ScoutingResultsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{
-    league?: string;
-    position?: string;
-    foot?: string;
-    ageMin?: string;
-    ageMax?: string;
-    minRating?: string;
-    sort?: string;
-  }>;
-}) {
-  const sp = await searchParams;
-  const league: LeagueValue = isLeagueValue(sp.league ?? "") ? (sp.league as LeagueValue) : "premier_league";
-  const position = isPosition(sp.position ?? "") ? sp.position! : "";
-  const foot = isFoot(sp.foot ?? "") ? sp.foot! : "";
-  const ageMin = Number(sp.ageMin) || null;
-  const ageMax = Number(sp.ageMax) || null;
-  const minRating = Number(sp.minRating) || null;
-  const sort = sp.sort === "age" ? "age" : "rating";
+function filterChips(query: SearchQuery, clubName: string, leagueNames: Map<string, string>, scoped: boolean): string[] {
+  const f = query.filters;
+  const names = (f.leagues ?? []).map((slug) => leagueNames.get(slug) ?? slug);
+  const across = scoped ? names.join(", ") : "all leagues";
+  const chips: string[] = [query.view === "own" ? `Compared within his own league${scoped ? ` (${names.join(", ")})` : ""}` : `Compared across ${across}`];
+  if (f.minAge != null || f.maxAge != null) chips.push(`Age ${f.minAge ?? "any"}–${f.maxAge ?? "any"}`);
+  if (f.foot) chips.push(`${f.foot} foot (or both)`);
+  if (f.maxValue != null) chips.push(`Up to ${euro(f.maxValue)}`);
+  if (f.minHeight != null) chips.push(`${f.minHeight} cm+`);
+  if (f.minMinutes != null) chips.push(`${f.minMinutes}+ minutes`);
+  if (query.excludeOwnClub) chips.push(`No ${clubName} players`);
+  return chips;
+}
 
-  const supabase = await createClient();
-  const seasonId = await getCompetitionSeasonId(supabase, league, SEASON);
+function findings(result: SearchResult, position: string): { pose: "celebrate" | "point" | "shrug"; text: string } {
+  const [top, second, third] = result.players;
+  if (!top) {
+    return { pose: "shrug", text: "No player passed all your limits. Loosen a filter or two and try again." };
+  }
+  const next = [second, third].filter(Boolean).map((p) => p!.player_name);
+  return {
+    pose: top.score >= 90 ? "celebrate" : "point",
+    text:
+      `${top.player_name} (${top.team_name}) fits your build best: match score ${Math.round(top.score)}, ` +
+      `better than ${Math.trunc(top.score_percentile)}% of the ${position} I scored.` +
+      (next.length ? ` ${next.join(" and ")} ${next.length > 1 ? "are" : "is"} next.` : "") +
+      " Flip a card for my full report.",
+  };
+}
 
-  // Stats rows of the season joined to each player's bio (players table);
-  // position and foot filters run in the database.
-  const { rows, error: loadError } =
-    seasonId === null
-      ? { rows: [] as Row[], error: null }
-      : await readAll<Row>((from, to) => {
-          let q = supabase
-            .from("player_competition_season_stats")
-            .select(
-              "player_id, team_id, rating, matchesStarted:matches_started, player:players!inner(name, position, date_of_birth, preferred_foot), team:teams!inner(name)"
-            )
-            .eq("competition_season_id", seasonId);
-          if (position) q = q.eq("player.position", position);
-          if (foot) q = q.eq("player.preferred_foot", foot);
-          return q.order("player_id").order("team_id").range(from, to).returns<Row[]>();
-        });
-  if (loadError) console.error("Scouting results lookup failed:", loadError);
+export default async function ScoutingResultsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const coach = await getCoach();
+  if (!coach) redirect("/");
+  const params = await searchParams;
+  const query = parseQuery(params);
+  const asked = Number(params.limit);
+  const limit = Number.isInteger(asked) && asked > 0 ? Math.min(asked, MAX_LIMIT) : STEP;
+  const edit = `/coach/scouting?${queryString(query)}`;
+  if (!query.position || query.rules.length === 0) redirect(edit);
 
-  let results = rows.map((r) => ({
-    player_id: r.player_id,
-    team_id: r.team_id,
-    player_name: r.player.name,
-    team_name: r.team.name,
-    player_position: r.player.position,
-    rating: r.rating,
-    matchesStarted: r.matchesStarted,
-    age: ageFromDob(r.player.date_of_birth),
-  }));
+  const seasons = await availableSeasons().catch(() => [] as number[]);
+  if (seasons.length === 0) return <ScoutingEmpty text="I can't find any scouting data right now. Try again in a minute." />;
+  const season = query.season !== null && seasons.includes(query.season) ? query.season : seasons[0];
+  const data = await loadSeason(season);
 
-  if (ageMin !== null) results = results.filter((r) => r.age !== null && r.age >= ageMin);
-  if (ageMax !== null) results = results.filter((r) => r.age !== null && r.age <= ageMax);
-  if (minRating !== null) results = results.filter((r) => (r.rating ?? 0) >= minRating);
-
-  results.sort((a, b) =>
-    sort === "age"
-      ? (a.age ?? 999) - (b.age ?? 999)
-      : (b.rating ?? 0) - (a.rating ?? 0)
-  );
-
-  const total = results.length;
-  const shown = results.slice(0, RESULT_LIMIT);
-
-  function profileHref(name: string) {
-    const params = new URLSearchParams({ name, league, season: SEASON });
-    return `/coach/scouting/profile?${params.toString()}`;
+  let result: SearchResult;
+  try {
+    result = traitSearch(data, query.position, query.rules, {
+      view: query.view,
+      // The chosen leagues decide who is scored and who players are compared with.
+      scope: query.filters.leagues,
+      filters: {
+        ...query.filters,
+        leagues: null,
+        excludeTeamId: query.excludeOwnClub ? coach.club.teamId : null,
+        ageReferenceDate: ageReference(season),
+      },
+      limit,
+      info: (row) => playerInfo(row, season),
+    });
+  } catch (error) {
+    if (error instanceof SearchError) {
+      return <ScoutingEmpty pose="confused" text={`I couldn't run that search: ${error.message}.`} href={edit} action="Fix the search" />;
+    }
+    throw error;
   }
 
+  const plural = POSITION_PLURAL[query.position];
+  const leagueNames = new Map(data.players.map((r) => [String(r.competition), String(r.competition_name)]));
+  const scoped = scopeOf(data.players.filter((r) => r.player_position === query.position), query.filters.leagues).length > 0;
+  const removedTotal = Object.values(result.removed).reduce((s, n) => s + n, 0);
+  const passed = result.poolSize - removedTotal;
+  const said = findings(result, plural.toLowerCase());
+
   return (
-    <div className={coachStyles.page}>
-      <header className={coachStyles.topbar}>
-        <div><span>RECRUITMENT LAB</span><h1>Scouting results</h1></div>
-        <Link href="/coach/scouting" className={coachStyles.backLink} aria-label="Back to scouting">←</Link>
-      </header>
+    <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-8 pb-16 sm:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <PageHeader back={edit} backLabel="Edit search" kicker={`Scouting · ${seasonLabel(season)}`} title={`Best-fit ${plural.toLowerCase()}`} />
+        <Link href={edit} className={buttonClass("secondary", "sm")}>
+          Edit search
+        </Link>
+      </div>
 
-      <form method="get" className={styles.filterBar}>
-        <label>
-          <span>League</span>
-          <select name="league" defaultValue={league}>
-            {COACH_LEAGUES.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
-          </select>
-        </label>
-        <label>
-          <span>Position</span>
-          <select name="position" defaultValue={position}>
-            <option value="">Any position</option>
-            {POSITIONS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-          </select>
-        </label>
-        <label>
-          <span>Preferred foot</span>
-          <select name="foot" defaultValue={foot}>
-            <option value="">Any foot</option>
-            {FEET.map((f) => <option key={f} value={f}>{f}</option>)}
-          </select>
-        </label>
-        <label>
-          <span>Age min</span>
-          <input type="number" name="ageMin" min={14} max={45} defaultValue={sp.ageMin ?? ""} placeholder="e.g. 18" />
-        </label>
-        <label>
-          <span>Age max</span>
-          <input type="number" name="ageMax" min={14} max={45} defaultValue={sp.ageMax ?? ""} placeholder="e.g. 27" />
-        </label>
-        <label>
-          <span>Min rating</span>
-          <input type="number" name="minRating" step={0.1} min={0} max={10} defaultValue={sp.minRating ?? ""} placeholder="e.g. 7.0" />
-        </label>
-        <label>
-          <span>Sort by</span>
-          <select name="sort" defaultValue={sort}>
-            <option value="rating">Rating (highest)</option>
-            <option value="age">Age (youngest)</option>
-          </select>
-        </label>
-        <button type="submit">SEARCH →</button>
-      </form>
+      <section className="flex flex-col gap-3 rounded-3xl border-4 border-edge bg-card p-5 text-card-foreground shadow-[0_8px_0_var(--edge)] sm:p-6">
+        <h2 className="font-display text-2xl italic font-black">Your build</h2>
+        <ul className="flex flex-wrap gap-2">
+          {result.rules.map((r) => (
+            <li key={r.trait} className="flex items-center gap-2 rounded-xl border-[3px] border-edge bg-white px-3 py-1.5 font-semibold text-[#202d4d]">
+              <span aria-hidden>{r.direction === "higher" ? "▲" : "▼"}</span>
+              {searchable(r.trait).label}
+              <span className="flex items-end gap-0.5" aria-label={`importance ${r.weight} of 5`}>
+                {[1, 2, 3, 4, 5].map((w) => (
+                  <span key={w} className={`w-1.5 rounded-sm ${w <= r.weight ? "bg-primary" : "bg-[#e3e8f2]"}`} style={{ height: 4 + w * 3 }} />
+                ))}
+              </span>
+              <span className="text-sm text-[#44506e]">{Math.round(r.share)}%</span>
+            </li>
+          ))}
+        </ul>
+        <ul className="flex flex-wrap gap-2 text-sm font-semibold text-muted-foreground">
+          {filterChips(query, coach.club.name, leagueNames, scoped).map((c) => (
+            <li key={c} className="rounded-full border-2 border-current px-2.5 py-0.5">
+              {c}
+            </li>
+          ))}
+        </ul>
+      </section>
 
-      {loadError && (
-        <p className={styles.warning}>Something went wrong loading results — try again or adjust your filters.</p>
+      <section className="grid items-end gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div aria-live="polite">
+          <CoachSays pose={said.pose} height={200} crop="bust">
+            {said.text}
+          </CoachSays>
+        </div>
+        <dl className="grid grid-cols-3 gap-3">
+          {[
+            [result.poolSize, `${plural} scored`],
+            [passed, "passed your limits"],
+            [result.players.length, "on the cards"],
+          ].map(([value, label]) => (
+            <div key={String(label)} className="flex flex-col items-center gap-1 rounded-2xl border-4 border-edge bg-[#202d4d] p-3 text-center text-white shadow-[0_6px_0_var(--edge)]">
+              <dd className="font-display text-4xl italic font-black">{value}</dd>
+              <dt className="text-xs font-bold leading-tight text-white/80">{label}</dt>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {(removedTotal > 0 || result.notes.length > 0) && (
+        <details className="group rounded-2xl border-[3px] border-edge bg-card p-4 text-card-foreground">
+          <summary className="cursor-pointer font-display text-xl italic font-black">
+            Things to know about this search <span className="text-sm font-semibold not-italic text-muted-foreground">({result.notes.length} notes{removedTotal ? `, ${removedTotal} players left out` : ""})</span>
+          </summary>
+          <div className="mt-3 grid gap-5 md:grid-cols-2">
+            <ul className="flex flex-col gap-1.5 text-sm">
+              {result.notes.map((n) => (
+                <li key={n} className="rounded-lg bg-background/40 px-3 py-2">
+                  {n}
+                </li>
+              ))}
+            </ul>
+            {removedTotal > 0 && (
+              <div className="flex flex-col gap-1.5 text-sm">
+                <span className="font-semibold">Left out, and why</span>
+                <ul className="flex flex-col gap-1">
+                  {Object.entries(result.removed)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([reason, n]) => (
+                      <li key={reason} className="flex justify-between gap-3 rounded-lg bg-background/40 px-3 py-1.5">
+                        <span>{reason.replace(/^filter: /, "Filter: ")}</span>
+                        <b>{n}</b>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </details>
       )}
 
-      {!loadError && total === 0 && (
-        <section className={coachStyles.activityPanel}>
-          <div>
-            <span className={coachStyles.kicker}>NO MATCHES</span>
-            <h3>No players match these filters</h3>
-            <p>Try widening the age range or clearing a filter.</p>
-          </div>
-          <Coach pose="shrug" height={200} />
-        </section>
+      {result.players.length > 0 && (
+        <ul className="grid items-start gap-6 sm:grid-cols-2 xl:grid-cols-3">
+          {result.players.map((p) => (
+            <ResultCard key={p.player_id} player={p} view={query.view} season={season} position={plural.toLowerCase()} />
+          ))}
+        </ul>
       )}
 
-      {total > 0 && (
-        <>
-          <p className={styles.resultCount}>
-            {total} player{total === 1 ? "" : "s"} match{total === 1 ? "es" : ""}
-            {total > RESULT_LIMIT ? ` — showing the top ${RESULT_LIMIT}, refine filters to narrow further` : ""}
-          </p>
-          <div className={styles.grid}>
-            {shown.map((player) => (
-              <Link key={`${player.player_id}-${player.team_id}`} href={profileHref(player.player_name)} className={styles.card}>
-                <div className={styles.avatar}>{player.player_name.slice(0, 1).toUpperCase()}</div>
-                <h3>{player.player_name}</h3>
-                <p className={styles.team}>{player.team_name}</p>
-                <div className={styles.meta}>
-                  <span>{player.player_position ? POSITIONS.find((p) => p.value === player.player_position)?.label : "—"}</span>
-                  <span>{player.age ?? "—"} yrs</span>
-                </div>
-                <div className={styles.chips}>
-                  <span><b>{player.rating?.toFixed(2) ?? "—"}</b>RATING</span>
-                  <span><b>{player.matchesStarted ?? "—"}</b>STARTS</span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </>
+      {passed > result.players.length && result.players.length < MAX_LIMIT && (
+        <div className="flex flex-col items-center gap-2">
+          <Link href={`/coach/scouting/results?${queryString(query)}&limit=${limit + STEP}`} scroll={false} className={buttonClass("secondary")}>
+            Show more players
+          </Link>
+          <span className="text-sm font-semibold text-muted-foreground">
+            Showing {result.players.length} of {passed}
+          </span>
+        </div>
       )}
     </div>
   );

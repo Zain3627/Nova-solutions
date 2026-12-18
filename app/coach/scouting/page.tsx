@@ -1,77 +1,80 @@
-import Link from "next/link";
-import styles from "../coach.module.css";
+import { redirect } from "next/navigation";
+import { Coach } from "@/components/coach/coach";
+import { ScoutingTour } from "@/components/scouting/scouting-tour";
+import { PageHeader } from "@/components/ui/back-link";
+import { getCoach } from "@/lib/coach";
+import { verifySession } from "@/lib/dal";
+import { LEAGUES } from "@/lib/leagues";
+import { availableSeasons, loadSeason } from "@/lib/scouting/data";
+import { seasonLabel } from "@/lib/scouting/format";
+import { parseQuery } from "@/lib/scouting/query";
+import type { Position } from "@/lib/scouting/types";
+import { SearchBuilder } from "./builder/builder";
+import { ScoutingEmpty } from "./empty";
 import { ScoutingSearchForm } from "./search-form";
-import { COACH_LEAGUES } from "@/lib/leagues";
-import { POSITIONS, FEET } from "@/lib/players-bio";
 
-export default function ScoutingPage() {
+// Scouting home: quick name search, and the "build your player" trait search.
+// ?pos=...&rules=... (from "Edit search") fills the builder with an earlier search.
+
+export default async function ScoutingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const coach = await getCoach();
+  if (!coach) redirect("/");
+  const user = await verifySession();
+  const initial = parseQuery(await searchParams);
+
+  let seasons: number[];
+  try {
+    seasons = await availableSeasons();
+  } catch (error) {
+    console.error(error);
+    return <ScoutingEmpty text="I can't reach the scouting data right now. Try again in a minute." />;
+  }
+  if (seasons.length === 0) return <ScoutingEmpty text="No scouting data has been loaded yet. Run the scouting pipeline first." />;
+  const season = initial.season !== null && seasons.includes(initial.season) ? initial.season : seasons[0];
+  const data = await loadSeason(season);
+
+  const counts: Record<Position, number> = { G: 0, D: 0, M: 0, F: 0 };
+  const leagueNames = new Map<string, string>();
+  for (const row of data.players) {
+    counts[row.player_position as Position]++;
+    leagueNames.set(String(row.competition), String(row.competition_name));
+  }
+  const leagues = [...leagueNames]
+    .map(([slug, name]) => ({ slug, name, icon: LEAGUES.find((l) => l.value === slug)?.icon ?? null }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
   return (
-    <div className={styles.page}>
-      <header className={styles.topbar}>
-        <div><span>RECRUITMENT LAB</span><h1>Scouting intelligence</h1></div>
-        <Link href="/coach" className={styles.backLink} aria-label="Back to overview">←</Link>
-      </header>
-
-      <section className={`${styles.moduleHero} ${styles.scoutingHero}`}>
-        <span className={styles.kicker}>PLAYER DISCOVERY · DATA-LED RECRUITMENT</span>
-        <h2>FIND THE PLAYER<br />YOUR SYSTEM <em>NEEDS.</em></h2>
-        <p>Describe a profile, set the football constraints, and search across our covered competitions.</p>
-        <ScoutingSearchForm />
-      </section>
-
-      <div className={styles.sectionTitle}>
-        <div><span>01</span><h3>Build a player profile</h3></div>
-        <small>REFINE YOUR SEARCH</small>
+    <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 pb-16 sm:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <PageHeader back="/coach" backLabel="Back to overview" kicker="Recruitment lab" title="Scouting intelligence" />
+        <ScoutingTour seen={user.user_metadata?.scouting_tour_seen === true} />
       </div>
 
-      <form method="get" action="/coach/scouting/results" className={styles.filterPanel}>
-        <div className={styles.positionPicker}>
-          <label>POSITION</label>
-          <div>
-            <button type="submit" name="position" value="">Any</button>
-            {POSITIONS.map((p) => (
-              <button type="submit" name="position" value={p.value} key={p.value}>{p.label}</button>
-            ))}
-          </div>
+      <section className="relative grid grid-cols-[minmax(0,1fr)] items-center gap-8 rounded-3xl border-4 border-edge bg-card p-6 text-card-foreground shadow-[0_8px_0_var(--edge)] sm:p-10 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="flex flex-col gap-5">
+          <h2 className="font-display text-4xl italic font-black leading-[1.05] sm:text-5xl">
+            Find the player
+            <br />
+            your system <span className="text-primary">needs.</span>
+          </h2>
+          <p className="max-w-xl text-lg text-muted-foreground">
+            {data.players.length.toLocaleString("en")} players from {leagues.length} leagues, scored on more than 70 traits. Look one
+            up by name, or build the profile you want below.
+          </p>
+          <ScoutingSearchForm season={season} />
         </div>
-        <div className={styles.filterGrid}>
-          <label>
-            <span>AGE RANGE</span>
-            <div className={styles.rangeValues}>
-              <input type="number" name="ageMin" min={14} max={45} placeholder="18" />
-              <span>—</span>
-              <input type="number" name="ageMax" min={14} max={45} placeholder="27" />
-            </div>
-          </label>
-          <label>
-            <span>PREFERRED FOOT</span>
-            <select name="foot" defaultValue="">
-              <option value="">Any foot</option>
-              {FEET.map((f) => <option key={f} value={f}>{f}</option>)}
-            </select>
-          </label>
-          <label>
-            <span>LEAGUE</span>
-            <select name="league" defaultValue="premier_league">
-              {COACH_LEAGUES.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
-            </select>
-          </label>
-          <label>
-            <span>SORT BY</span>
-            <select name="sort" defaultValue="rating">
-              <option value="rating">Rating (highest)</option>
-              <option value="age">Age (youngest)</option>
-            </select>
-          </label>
+        <div className="hidden lg:block">
+          <Coach pose="watch" height={260} crop="bust" />
         </div>
-        <button type="submit" className={styles.searchResultsBtn}>SEARCH PLAYERS →</button>
-      </form>
-
-      <section className={styles.workflowGrid}>
-        <article><span>01</span><i>⌕</i><h3>Discover</h3><p>Search with football language or detailed statistical constraints.</p></article>
-        <article><span>02</span><i>≋</i><h3>Compare</h3><p>Place candidates side by side across role-specific metrics.</p></article>
-        <article><span>03</span><i>☆</i><h3>Shortlist</h3><p>Save targets, attach notes, and prepare recruitment meetings.</p></article>
       </section>
+
+      <SearchBuilder
+        initial={{ ...initial, season }}
+        counts={counts}
+        leagues={leagues}
+        clubName={coach.club.name}
+        seasonText={seasonLabel(season)}
+      />
     </div>
   );
 }

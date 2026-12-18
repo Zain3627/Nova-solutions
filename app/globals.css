@@ -45,6 +45,12 @@ html[data-theme="light"] {
   100% { opacity: 0; translate: 40px 0; }
 }
 
+/* Scouting result card turning over: the new face swings in from the side. */
+@keyframes nova-flip-in {
+  from { transform: perspective(1400px) rotateY(-90deg); }
+  to { transform: perspective(1400px) rotateY(0deg); }
+}
+
 @keyframes nova-shine {
   0% { left: -100%; }
   60%, 100% { left: 160%; }
